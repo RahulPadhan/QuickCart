@@ -1,74 +1,203 @@
-import React, { createContext, useState, useContext } from "react";
+import toast from "react-hot-toast";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-// 1️⃣ Create the context object
-// This object will hold our cart state and functions
-export const CartContext = createContext();
+// Create a context → this will hold the cart data & actions globally
+const CartContext = createContext();
 
-/*
-2️⃣ CartProvider component
-We wrap our whole app (or part of the app) with this provider
-so that any child component can access the cart state and functions.
-*/
-export function CartProvider({ children }) {
-  // State to store cart items
-  const [cart, setCart] = useState([]);
+// localStorage key to save cart
+const STORAGE_KEY = "quickcart_cart";
 
-  // Add a product to the cart
-  const addToCart = (product) => {
-    // Check if product already exists in cart
-    const existingProduct = cart.find((item) => item.id === product.id);
+// Default USD → INR conversion rate (85 INR for 1 USD)
+const DEFAULT_EXCHANGE_RATE = 85;
 
-    if (existingProduct) {
-      // If exists, increase quantity
-      setCart((prev) =>
-        prev.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        )
-      );
-    } else {
-      // If not, add new product with quantity 1
-      setCart((prev) => [...prev, { ...product, quantity: 1 }]);
-    }
-  };
-
-  // Remove a product completely from the cart
-  const removeFromCart = (id) => {
-    setCart((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  // Clear the entire cart
-  const clearCart = () => setCart([]);
-
-  // Get total number of items in the cart
-  const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
-
-  // Calculate total price of the cart
-  const getTotalPrice = () => {
-    return cart.reduce((total, item) => total + item.price * item.quantity, 0);
-  };
-
-  /*
-  3️⃣ CartContext.Provider
-  This component provides the state and functions to all children components.
-  Any component wrapped inside CartProvider can use `useContext(CartContext)` to access these.
-  */
-  return (
-    <CartContext.Provider
-      value={{
-        cart,
-        addToCart,
-        removeFromCart,
-        clearCart,
-        cartCount,
-        getTotalPrice,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
-  );
+// Custom hook for easy usage inside components
+export function useCart() {
+  return useContext(CartContext);
 }
 
-// 4️⃣ Custom hook for easy access in any component
-export const useCart = () => useContext(CartContext);
+// The provider component that wraps the whole app (in main.jsx)
+export function CartProvider({ children }) {
+  /**
+   * ============================================
+   * 1) CART STATE (with localStorage persistence)
+   * ============================================
+   */
+
+  // Load cart from localStorage on first render
+  // Using a function inside useState ensures it's run only ONCE (lazy initialization)
+  const [cart, setCart] = useState(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : []; // fallback if nothing saved
+    } catch (error) {
+      console.error("Failed to read cart from localStorage:", error);
+      return [];
+    }
+  });
+
+  // Exchange rate for currency conversion
+  const [exchangeRate] = useState(DEFAULT_EXCHANGE_RATE);
+
+  // Save cart to localStorage on any change
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+  }, [cart]);
+
+  /**
+   * ============================================
+   * 2) FORMAT CURRENCY (INR formatting helper)
+   * ============================================
+   */
+  const formatCurrency = (amountInINR) => {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 2,
+    }).format(amountInINR);
+  };
+
+  /**
+   * ============================================
+   * 3) ADD TO CART
+   * - If product exists → increase quantity
+   * - If new product → add with quantity
+   * ============================================
+   */
+  const addToCart = (product, qty = 1) => {
+    setCart((prev) => {
+      // Find product already in cart (by id)
+      toast.success(`Added ${qty} × ${product.title}`);
+
+      const idx = prev.findIndex(
+        (item) => String(item.id) === String(product.id)
+      );
+
+      // If product already exists → update quantity
+      if (idx > -1) {
+        const copy = [...prev];
+        copy[idx] = {
+          ...copy[idx],
+          quantity: Number(copy[idx].quantity || 1) + Number(qty),
+        };
+        return copy;
+      }
+
+      // Normalize product so all items have consistent structure
+      const normalized = {
+        id: product.id,
+        title: product.title || product.name || "Product",
+        price: Number(product.price || 0), // assuming USD price
+        image: product.image || product.thumbnail || "",
+        quantity: Number(qty),
+      };
+
+      // Push new product to cart
+      return [...prev, normalized];
+    });
+  };
+
+  /**
+   * ============================================
+   * 4) REMOVE ITEM FROM CART
+   * ============================================
+   */
+const removeFromCart = (id) => {
+  setCart(prev => {
+    const removed = prev.find(item => item.id === id);
+    if (removed) toast(`Removed ${removed.title}`, { icon: "🗑️" });
+
+    return prev.filter(item => item.id !== id);
+  });
+};
+
+
+  /**
+   * ============================================
+   * 5) CLEAR CART
+   * ============================================
+   */
+  const clearCart = () => {
+    setCart([]);
+  };
+
+  /**
+   * ============================================
+   * 6) INCREASE / DECREASE QUANTITY
+   * ============================================
+   */
+
+  // Increase quantity by 1
+  const increaseQuantity = (id) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        String(item.id) === String(id)
+          ? { ...item, quantity: Number(item.quantity || 1) + 1 }
+          : item
+      )
+    );
+  };
+
+  // Decrease quantity but prevent below 1
+  const decreaseQuantity = (id) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          String(item.id) === String(id)
+            ? { ...item, quantity: Math.max(1, Number(item.quantity || 1) - 1) }
+            : item
+        )
+        // Remove items if quantity accidentally became <1 (safety)
+        .filter((item) => Number(item.quantity) >= 1)
+    );
+  };
+
+  /**
+   * ============================================
+   * 7) TOTAL PRICE (computed with useMemo)
+   * - Converts USD → INR using exchangeRate
+   * - Adds up (price * qty) of all items
+   * ============================================
+   */
+  const getTotalPrice = useMemo(() => {
+    return cart.reduce((sum, item) => {
+      const priceUSD = Number(item.price || 0);
+      const qty = Number(item.quantity || 1);
+      const lineINR = priceUSD * exchangeRate * qty; // convert
+      return sum + lineINR;
+    }, 0);
+  }, [cart, exchangeRate]); // recompute only when these change
+
+  /**
+   * ============================================
+   * 8) EXPORT EVERYTHING THROUGH CONTEXT
+   * ============================================
+   *
+   * Any component using useCart() can access:
+   * - cart
+   * - addToCart, removeFromCart, clearCart
+   * - increaseQuantity, decreaseQuantity
+   * - getTotalPrice
+   * - formatCurrency
+   * - exchangeRate
+   */
+  const value = {
+    cart,
+    addToCart,
+    removeFromCart,
+    clearCart,
+    increaseQuantity,
+    decreaseQuantity,
+    getTotalPrice,
+    formatCurrency,
+    exchangeRate,
+  };
+
+  // Wrap the entire app and provide the value object above
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
