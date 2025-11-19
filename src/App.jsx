@@ -5,6 +5,8 @@ import FeaturedProduct from "./components/FeatureProduct";
 import ProductDetails from "./components/ProductDetails"; // ✅ import added
 import Cart from "./components/Cart";
 import Checkout from "./components/Checkout";
+import OrderSuccess from "./components/OrderSuccess";
+
 
 
 function Home() {
@@ -29,6 +31,7 @@ export default function App() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/product/:id" element={<ProductDetails />} />
         <Route path="/cart" element={<Cart />} />
+        <Route path ="/order-success" element = {<OrderSuccess />} />
       </Routes>
     </Router>
   );
