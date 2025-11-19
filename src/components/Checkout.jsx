@@ -8,6 +8,11 @@ export default function Checkout() {
   const navigate = useNavigate();
 
 const handlePlaceOrder = async () => {
+
+  if (!cart || cart.length === 0) {
+      toast.error("Your cart is empty");
+      return;
+    }
   const loadingId = toast.loading("Processing order...");
 
   await new Promise(r => setTimeout(r, 800));
