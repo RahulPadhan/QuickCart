@@ -4,6 +4,23 @@ import { Link } from "react-router-dom";
 
 function FeatureProduct() {
   const [products, setProducts] = useState([]);
+  const [isLoading, setIsloading] = useState(true);
+  const [sortOrder, setSortOrder] = useState("none"); // sort option selected by user
+  const [searchTerm, setSearchTerm] = useState(""); // searchTerm state to store text input value
+// filter products based on search term
+  const filteredProducts = products.filter((p) =>
+    p.title.toLowerCase().includes(searchTerm.toLowerCase())
+);
+  const sortedProduct = [...filteredProducts].sort((a,b) =>{
+    if(sortOrder === "lowToHigh"){
+      return a.price - b.price
+    }
+    if(sortOrder === "highToLow"){
+      return b.price - a.price
+    }
+    return 0; //"none" → no change
+  })
+
   const { addToCart } = useCart();
   const [likedItems, setLikedItems] = useState([]);
 
@@ -12,6 +29,7 @@ function FeatureProduct() {
       .then((res) => res.json())
       .then((data) => setProducts(data))
       .catch((err) => console.error(err));
+      setIsloading(false);
   }, []);
 
   const toggleLike = (id) => {
@@ -19,8 +37,23 @@ function FeatureProduct() {
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
-
-  if (!products.length) return <div className="text-center mt-10">Loading...</div>;
+  if (isLoading) {
+  return (
+    <div className="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      {[...Array(8)].map((_, i) => (
+        <div
+          key={i}
+          className="animate-pulse bg-rose-100 shadow-md rounded-xl p-4"
+        >
+          <div className="h-48 w-full bg-gray-300 rounded mb-4"></div>
+          <div className="h-4 bg-gray-300 rounded mb-2"></div>
+          <div className="h-4 bg-gray-300 rounded w-1/2"></div>
+          <div className="h-10 bg-gray-300 rounded mt-4"></div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
   return (
     <div className="p-6">
@@ -28,8 +61,28 @@ function FeatureProduct() {
         Featured Products
       </h2>
 
+      {/* 🔍 Search bar to filter products */}
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)} // update state on typing
+          placeholder="Search products..."
+          className="w-full sm:w-72 border border-gray-300 rounded-lg px-3 py-2 text-sm mb-6 focus:outline-none focus:ring-2 focus:ring-rose-400"
+        />
+      {/* ⬇ Sort dropdown */}
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          className="w-full sm:w-56 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400"
+        >
+          <option value="none">Sort by: Default</option>
+          <option value="lowToHigh">Price: Low to High</option>
+          <option value="highToLow">Price: High to Low</option>
+        </select>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {products.map((product) => (
+        
+        {sortedProduct.map((product) => (
           <div
             key={product.id}
             className="relative bg-rose-200 shadow-md rounded-xl p-4 hover:shadow-lg transition"
