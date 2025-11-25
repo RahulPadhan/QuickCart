@@ -143,19 +143,28 @@ const removeFromCart = (id) => {
     );
   };
 
-  // Decrease quantity but prevent below 1
-  const decreaseQuantity = (id) => {
-    setCart((prev) =>
-      prev
-        .map((item) =>
-          String(item.id) === String(id)
-            ? { ...item, quantity: Math.max(1, Number(item.quantity || 1) - 1) }
-            : item
-        )
-        // Remove items if quantity accidentally became <1 (safety)
-        .filter((item) => Number(item.quantity) >= 1)
-    );
-  };
+  // Decrease quantity
+const decreaseQuantity = (id) => {
+  setCart((prev) => {
+    return prev
+      .map((item) => {
+        // if it's not the same item, return as is
+        if (String(item.id) !== String(id)) return item;
+
+        // 🔽 decrease quantity by 1 (no Math.max here)
+        const newQty = Number(item.quantity || 1) - 1;
+        return { ...item, quantity: newQty };
+      })
+      .filter((item) => {
+        // 🔥 if quantity <= 0, remove the item and show toast
+        if (item.quantity <= 0) {
+          toast(`Removed ${item.title}`, { icon: "🗑️" });
+          return false; // remove from cart array
+        }
+        return true; // keep in cart
+      });
+  });
+};
 
   /**
    * ============================================

@@ -2,7 +2,11 @@ import { useCart } from "../context/CartContext";
 import { Link } from "react-router-dom";
 
 function Navbar() {
-  const { cartCount } = useCart();
+  const { cart } = useCart();
+  const cartCount = cart.reduce(
+    (total, item) => total + Number(item.quantity || 0),
+    0
+  );
   return (
     <nav className="bg-rose-800 text-white px-6 py-3 flex justify-between items-center shadow-md">
       {/* Logo / Brand Name */}
